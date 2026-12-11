@@ -106,6 +106,7 @@ async function initCloudData() {
         showLoading('正在拉取数据...');
         const { data, error } = await db.from('leader_data').select('*').eq('user_id', currentUser.id).single();
         if(data) {
+            cloudRevision = Number(data.revision || 1);
             groupData = data.group_data || []; imageUrlData = data.image_data || {};
             document.getElementById('settingQueryKey').value = data.query_key || '';
         } else { await db.from('leader_data').insert({ user_id: currentUser.id, group_data: [], image_data: {} }); }
