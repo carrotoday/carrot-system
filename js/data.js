@@ -23,20 +23,20 @@ let cloudSaveQueue = Promise.resolve();
         }
 
         let saveTimeout = null;
-        async function syncToCloud() {
+        async function syncToCloud(saveGroup = true, saveImage = true) {
             if(!currentUser) return;
             if(currentUser.isDebug) { saveDataLocalOnly(); updateSyncStatus('saved'); return; }
             updateSyncStatus('saving');
             clearTimeout(saveTimeout);
             saveTimeout = setTimeout(() => {
-                const groupSnapshot = JSON.parse(JSON.stringify(groupData));
-                const imageSnapshot = JSON.parse(JSON.stringify(imageUrlData));
+                const groupSnapshot = saveGroup ? JSON.parse(JSON.stringify(groupData)) : null;
+                const imageSnapshot = saveImage ? JSON.parse(JSON.stringify(imageUrlData)) : null;
                 cloudSaveQueue = cloudSaveQueue.then(async () => {
                     const { data, error } = await db.rpc('leader_save_data', {
                         p_group_data: groupSnapshot,
                         p_image_data: imageSnapshot,
-                        p_save_group: true,
-                        p_save_image: true,
+                        p_save_group: saveGroup,
+                        p_save_image: saveImage,
                         p_expected_revision: cloudRevision
                     });
                     if(error) throw error;
@@ -64,8 +64,8 @@ let cloudSaveQueue = Promise.resolve();
 
 
         function saveDataLocalOnly() { localStorage.setItem('groupData_V4', JSON.stringify(groupData)); localStorage.setItem('imageUrlData_V1', JSON.stringify(imageUrlData)); }
-        function saveData() { saveDataLocalOnly(); updateBatchDatalist(); syncToCloud(); }
-        function saveImageUrlData() { saveDataLocalOnly(); syncToCloud(); }
+        function saveData() { saveDataLocalOnly(); updateBatchDatalist(); syncToCloud(true, true); }
+        function saveImageUrlData() { saveDataLocalOnly(); syncToCloud(false, true); }
 
 
         function updateBatchDatalist() {
