@@ -1,113 +1,60 @@
         async function doRankSearch() {
             let key = document.getElementById('rankKeyInput').value.trim();
             let myCn = document.getElementById('rankCnInput').value.trim();
-            
             if(!key || !myCn) { showToast("密钥和CN不能为空！🔑 请输入团长提供的查询密钥和你的CN。", 'warning'); return; }
-            
             showLoading('正在生成你的吃谷报告...');
-            let res = await db.from('leader_data').select('group_data').eq('query_key', key).limit(1);
-            if(res.error || !res.data || res.data.length === 0) {
-                await new Promise(r => setTimeout(r, 1000));
-                res = await db.from('leader_data').select('group_data').eq('query_key', key).limit(1);
-            }
-            hideLoading();
-            
-            let data = res.data ? res.data[0] : null;
-            if(!data) { showToast("未找到密钥！🤔 请检查密钥是否正确，或联系团长获取最新密钥。", 'error'); return; }
-            
-            let allItems = data.group_data || [];
-            if(allItems.length === 0) { showToast("团长还没有录入任何谷子哦！", 'info'); return; }
-            
-            // 聚合所有人的数据
-            let userStats = {};
-            allItems.forEach(item => {
-                let cn = (item.cn || '').trim();
-                // 排除代排：凡是带“代排”或者“代发”字眼的都不算入榜单
-                if(cn.includes('代排') || cn.includes('代发')) return; 
-                
-                let lowerCn = cn.toLowerCase();
-                if(!userStats[lowerCn]) {
-                    userStats[lowerCn] = { cn: cn, count: 0, amount: 0 };
-                }
-                userStats[lowerCn].count += item.count;
-                userStats[lowerCn].amount += (item.price * item.count);
-            });
-            
-            let myLowerCn = myCn.toLowerCase();
-            if(!userStats[myLowerCn]) {
-                showToast("没有找到你的吃谷记录哦！请确保CN与团长录入时完全一致（不含空格），代排数据不计入排名。", 'info'); return;
-            }
-            
-            let myData = userStats[myLowerCn];
-            
-            // 计算排名
-            let rankList = Object.values(userStats);
-            
-            // 1. 数量排名
-            rankList.sort((a, b) => b.count - a.count);
-            let countRank = rankList.findIndex(u => u.cn.toLowerCase() === myLowerCn) + 1;
-            
-            // 2. 金额排名
-            rankList.sort((a, b) => b.amount - a.amount);
-            let amountRank = rankList.findIndex(u => u.cn.toLowerCase() === myLowerCn) + 1;
-            
-            let totalBuyers = rankList.length;
-            
-            // 渲染结果
-            document.getElementById('rankResultArea').classList.remove('hidden');
-            document.getElementById('rankResultText').innerHTML = `
-                <div class="text-center text-lg mb-4 text-gray-700 leading-relaxed">
-                    恭喜你，<strong class="text-pink-600 text-2xl">${escapeHtml(myData.cn)}</strong>！<br>
-                    你在本团一共吃了 <strong class="text-blue-500 text-3xl">${myData.count}</strong> 件谷子，<br>
-                    目前累计肾额为 <strong class="text-red-500 text-3xl">¥${myData.amount.toFixed(2)}</strong>！
-                </div>
-                <div class="bg-pink-50 border border-pink-200 rounded p-4 text-center shadow-sm">
-                    <p class="text-pink-800 font-bold mb-3 text-lg">🏆 你的全团排位 🏆</p>
-                    <p class="text-sm text-gray-700 leading-loose">
-                        你是全团 <strong class="text-pink-600 text-xl">${totalBuyers}</strong> 只小猪猪中：<br>
-                        吃谷数量 排名第 <strong class="text-blue-500 text-2xl">${countRank}</strong> 👑<br>
-                        肾额 排名第 <strong class="text-red-500 text-2xl">${amountRank}</strong> 👑
-                    </p>
-                </div>
-                <p class="text-xs text-gray-400 text-center mt-4">⚠️ 注：榜单已自动过滤含有“代排”的记录，含金量极高！</p>
-            `;
+            try {
+                const { data, error } = await db.rpc('buyer_rank_read', { p_key: key, p_cn: myCn });
+                if(error) throw error;
+                hideLoading();
+                if(!data) { showToast("没有找到你的吃谷记录哦！请确认密钥和CN。", 'info'); return; }
+                document.getElementById('rankResultArea').classList.remove('hidden');
+                document.getElementById('rankResultText').innerHTML = `
+                    <div class="text-center text-lg mb-4 text-gray-700 leading-relaxed">
+                        恭喜你，<strong class="text-pink-600 text-2xl">${escapeHtml(myCn)}</strong>！<br>
+                        你在本团一共吃了 <strong class="text-blue-500 text-3xl">${Number(data.count).toLocaleString()}</strong> 件谷子，<br>
+                        目前累计肾额为 <strong class="text-red-500 text-3xl">¥${Number(data.amount).toFixed(2)}</strong>！
+                    </div>
+                    <div class="bg-pink-50 border border-pink-200 rounded p-4 text-center shadow-sm">
+                        <p class="text-pink-800 font-bold mb-3 text-lg">🏆 你的全团排位 🏆</p>
+                        <p class="text-sm text-gray-700 leading-loose">
+                            你是全团 <strong class="text-pink-600 text-xl">${data.total_buyers}</strong> 只小猪猪中：<br>
+                            吃谷数量 排名第 <strong class="text-blue-500 text-2xl">${data.count_rank}</strong> 👑<br>
+                            肾额 排名第 <strong class="text-red-500 text-2xl">${data.amount_rank}</strong> 👑
+                        </p>
+                    </div>
+                    <p class="text-xs text-gray-400 text-center mt-4">⚠️ 注：榜单已自动过滤含有“代排”或“代发”的记录。</p>`;
+            } catch(e) { hideLoading(); console.error(e); showToast("查询失败，请检查密钥或网络。", 'error'); }
         }
+
+
 
         window.currentBuyerSearchItems = [];
         window.currentBuyerSearchImgData = {};
 
         async function doBuyerSearch() {
             let key = document.getElementById('queryKeyInput').value.trim();
-            let cn = document.getElementById('queryCnInput').value.trim().toLowerCase();
+            let cn = document.getElementById('queryCnInput').value.trim();
             if(!key || !cn) { showToast("密钥和CN不能为空！🔑 请输入团长提供的查询密钥和你的CN。", 'warning'); return; }
-
             showLoading('查询中...');
-                        let res = await db.from('leader_data').select('group_data, image_data').eq('query_key', key).limit(1);
-            if(res.error || !res.data || res.data.length === 0) {
-                // 如果休眠了，等1秒再试一次
-                await new Promise(r => setTimeout(r, 1000));
-                res = await db.from('leader_data').select('group_data, image_data').eq('query_key', key).limit(1);
-            }
-            const data = res.data ? res.data[0] : null;
-            const error = res.error;
-            hideLoading();
-            if(!data) { showToast("未找到密钥！🤔 请检查密钥是否正确，或联系团长获取最新密钥。", 'error'); return; }
-
-            let myItems = data.group_data.filter(item => item.cn.toLowerCase().includes(cn));
-            if(myItems.length === 0) { showToast("未查到相关数据。🤔 请确认CN拼写与团长录入一致，或尝试更换查询密钥。", 'info'); return; }
-
-            window.currentBuyerSearchItems = myItems;
-            window.currentBuyerSearchImgData = data.image_data || {};
-
-            document.getElementById('buyerResultArea').classList.remove('hidden');
-            
-            // 新增：提取该买家参与过的所有独立团期，并填充到下拉框
-            let buyerBatches = [...new Set(myItems.map(i => i.batch))].filter(b => b);
-            let filterSelect = document.getElementById('buyerBatchFilter');
-            filterSelect.innerHTML = '<option value="all">全部团期</option>' + buyerBatches.map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('');
-
-            window.renderBuyerSearchPage(0);
+            try {
+                let { data, error } = await db.rpc('buyer_portal_read', { p_key: key, p_cn: cn });
+                if(error) throw error;
+                hideLoading();
+                if(!data) { showToast("未找到密钥！🤔 请检查密钥是否正确。", 'error'); return; }
+                let myItems = data.items || [];
+                if(myItems.length === 0) { showToast("未查到相关数据。🤔 请确认CN拼写与团长录入一致。", 'info'); return; }
+                window.currentBuyerSearchItems = myItems;
+                window.currentBuyerSearchImgData = data.images || {};
+                document.getElementById('buyerResultArea').classList.remove('hidden');
+                let buyerBatches = [...new Set(myItems.map(i => i.batch))].filter(b => b);
+                let filterSelect = document.getElementById('buyerBatchFilter');
+                filterSelect.innerHTML = '<option value="all">全部团期</option>' + buyerBatches.map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('');
+                window.renderBuyerSearchPage(0);
+            } catch(e) { hideLoading(); console.error(e); showToast("查询失败，请检查密钥、CN或网络。", 'error'); }
         }
+
+
 
         window.renderBuyerSearchPage = function(pageIndex) {
             const listDiv = document.getElementById('buyerList'); 
@@ -209,36 +156,34 @@
         let currentPayData = { items: [], reqs: [], paySettings: {}, imgData: {} };
         
         async function doPaymentSearch() {
-            let key = document.getElementById('payKeyInput').value.trim(); 
+            let key = document.getElementById('payKeyInput').value.trim();
             currentPayRawCn = document.getElementById('payCnInput').value.trim();
-            currentPayBuyerCn = currentPayRawCn.toLowerCase(); 
+            currentPayBuyerCn = currentPayRawCn.toLowerCase();
             if(!key || !currentPayRawCn) { showToast("密钥和CN不能为空！🔑 请输入团长提供的查询密钥和你的CN。", 'warning'); return; }
-            showLoading("查询中..."); 
-                        let res = await db.from('leader_data').select('user_id, group_data, image_data').eq('query_key', key).limit(1);
-            if(res.error || !res.data || res.data.length === 0) {
-                await new Promise(r => setTimeout(r, 1000));
-                res = await db.from('leader_data').select('user_id, group_data, image_data').eq('query_key', key).limit(1);
-            }
-            const data = res.data ? res.data[0] : null;
-            const error = res.error; 
-            hideLoading();
-            if(error || !data) { showToast("未找到密钥或团长未设置全局密钥！🔑 请确认密钥正确，或联系团长完成设置。", 'error'); return; }
-            currentPayKey = key; payUserId = data.user_id; let imgData = data.image_data || {}; 
-            currentPayData.imgData = imgData;
-            let reqs = JSON.parse(imgData['__PAYMENT_REQS__'] || '[]');
-            currentPayData.paySettings = JSON.parse(imgData['__PAYMENT_SETTINGS__'] || '{}'); 
-            currentPayData.reqs = reqs;
-            let myReqs = reqs.filter(r => r.cn.toLowerCase() === currentPayBuyerCn);
-            renderPayHistory(myReqs);
-            currentPayData.allItems = data.group_data || []; 
-            let myItems = currentPayData.allItems.filter(i => i.cn.toLowerCase() === currentPayBuyerCn && i.paidStatus !== '已交');
-            let requestedItemIds = new Set(); 
-            myReqs.filter(r => r.status === '待审核').forEach(r => r.items.forEach(id => requestedItemIds.add(id)));
-            currentPayData.items = myItems.filter(i => !requestedItemIds.has(i.id));
-            renderPayItemsPage(); 
-            document.getElementById('payHistoryArea').classList.remove('hidden'); 
-            document.getElementById('payResultArea').classList.remove('hidden');
+            showLoading("查询中...");
+            try {
+                const { data, error } = await db.rpc('buyer_portal_read', { p_key: key, p_cn: currentPayRawCn });
+                if(error) throw error;
+                hideLoading();
+                if(!data) { showToast("未找到密钥或团长未设置全局密钥！", 'error'); return; }
+                currentPayKey = key;
+                currentPayData.imgData = data.images || {};
+                currentPayData.paySettings = data.payment_settings || {};
+                currentPayData.reqs = data.payment_reqs || [];
+                let myReqs = currentPayData.reqs;
+                renderPayHistory(myReqs);
+                currentPayData.allItems = data.items || [];
+                let myItems = currentPayData.allItems.filter(i => i.paidStatus !== '已交');
+                let requestedItemIds = new Set();
+                myReqs.filter(r => r.status === '待审核').forEach(r => (r.items || []).forEach(id => requestedItemIds.add(id)));
+                currentPayData.items = myItems.filter(i => !requestedItemIds.has(i.id));
+                renderPayItemsPage();
+                document.getElementById('payHistoryArea').classList.remove('hidden');
+                document.getElementById('payResultArea').classList.remove('hidden');
+            } catch(e) { hideLoading(); console.error(e); showToast("查询失败，请检查密钥、CN或网络。", 'error'); }
         }
+
+
 
         function renderPayHistory(myReqs) {
             const list = document.getElementById('payHistoryList'); list.innerHTML = '';
@@ -283,16 +228,16 @@
                 '确认提交交肾作业？<br><br><span class="text-sm text-gray-500">团期：' + escapeHtml(ctx.batch) + '<br>金额：¥' + ctx.total.toFixed(2) + '<br>商品数：' + ctx.itemIds.length + ' 件</span>',
                 '确认提交', '再检查下');
             if(!confirmed) return;
-            let req = { id: generateSafeId(), cn: currentPayRawCn, batch: ctx.batch, items: ctx.itemIds, amount: ctx.total, proofImg: window.currentBuyerUploadBase64, remark: document.getElementById('payRemark').value.trim(), status: '待审核', time: Date.now() };
+            const payload = { id: generateSafeId(), batch: ctx.batch, items: ctx.itemIds, amount: ctx.total, proofImg: window.currentBuyerUploadBase64, remark: document.getElementById('payRemark').value.trim() };
             showLoading("提交作业中...");
             try {
-                const { data } = await db.from('leader_data').select('image_data').eq('user_id', payUserId).single();
-                let imgData = data.image_data || {}; let latestReqs = JSON.parse(imgData['__PAYMENT_REQS__'] || '[]');
-                latestReqs.push(req); imgData['__PAYMENT_REQS__'] = JSON.stringify(latestReqs);
-                const { error } = await db.from('leader_data').update({ image_data: imgData }).eq('user_id', payUserId);
-                if(error) throw error; hideLoading(); closePayForm(); showToast("交肾作业提交成功，等待团长批改！", 'success'); doPaymentSearch();
-            } catch(e) { hideLoading(); showToast("提交失败！请检查网络后重试。", 'error'); }
+                const { error } = await db.rpc('buyer_portal_write', { p_action: 'payment_submit', p_key: currentPayKey, p_cn: currentPayRawCn, p_payload: payload });
+                if(error) throw error;
+                hideLoading(); closePayForm(); showToast("交肾作业提交成功，等待团长批改！", 'success'); doPaymentSearch();
+            } catch(e) { hideLoading(); console.error(e); showToast(e.message || "提交失败！请检查网络后重试。", 'error'); }
         }
+
+
 
         // ================= 排发系统核心逻辑 =================
         let currentShipBuyerCn = ''; let currentShipRawCn = ''; let currentShipKey = ''; let shipUserId = ''; 
@@ -301,53 +246,35 @@
         window.currentShipSelectedIds = new Set();
         
         async function doShippingSearch() {
-            let key = document.getElementById('shipKeyInput').value.trim(); 
+            let key = document.getElementById('shipKeyInput').value.trim();
             currentShipRawCn = document.getElementById('shipCnInput').value.trim();
-            currentShipBuyerCn = currentShipRawCn.toLowerCase(); 
-            
+            currentShipBuyerCn = currentShipRawCn.toLowerCase();
             if(!key || !currentShipRawCn) { showToast("密钥和CN不能为空！🔑 请输入团长提供的查询密钥和你的CN。", 'warning'); return; }
-            
-            showLoading("查询中..."); 
-                        let res = await db.from('leader_data').select('user_id, group_data, image_data').eq('query_key', key).limit(1);
-            if(res.error || !res.data || res.data.length === 0) {
-                await new Promise(r => setTimeout(r, 1000));
-                res = await db.from('leader_data').select('user_id, group_data, image_data').eq('query_key', key).limit(1);
-            }
-            const data = res.data ? res.data[0] : null;
-            const error = res.error;
-            hideLoading();
-            
-            if(error || !data) {
-                console.error("查询错误:", error);
-                showToast("未找到密钥或团长未设置全局密钥！🔑 请确认密钥正确，或联系团长完成设置。", 'error'); return;
-            }
-            
-            currentShipKey = key; shipUserId = data.user_id;
-            let imgData = data.image_data || {}; 
-            currentShipData.imgData = imgData; 
-            
-            let reqs = JSON.parse(imgData['__SHIPPING_REQS__'] || '[]');
-            
-            currentShipData.locSettings = JSON.parse(imgData['__LOCATION_SETTINGS__'] || '{}'); 
-            currentShipData.reqs = reqs;
-            
-            let myReqs = reqs.filter(r => r.cn.toLowerCase().includes(currentShipBuyerCn));
-            renderShipHistory(myReqs);
-            
-            currentShipData.allItems = data.group_data || []; 
-            let allItems = currentShipData.allItems;
-            let myItems = allItems.filter(i => i.cn.toLowerCase().includes(currentShipBuyerCn) && i.status === '已到货' && i.paidStatus === '已交');
-            
-            let requestedItemIds = new Set(); 
-            myReqs.forEach(r => r.items.forEach(id => requestedItemIds.add(id)));
-            currentShipData.items = myItems.filter(i => !requestedItemIds.has(i.id));
-            
-            window.currentShipSelectedIds.clear();
-            renderShipItemsPage(0); 
-            
-            document.getElementById('shipHistoryArea').classList.remove('hidden'); 
-            document.getElementById('shipResultArea').classList.remove('hidden');
+            showLoading("查询中...");
+            try {
+                const { data, error } = await db.rpc('buyer_portal_read', { p_key: key, p_cn: currentShipRawCn });
+                if(error) throw error;
+                hideLoading();
+                if(!data) { showToast("未找到密钥或团长未设置全局密钥！", 'error'); return; }
+                currentShipKey = key;
+                currentShipData.imgData = data.images || {};
+                currentShipData.locSettings = data.location_settings || {};
+                currentShipData.reqs = data.shipping_reqs || [];
+                let myReqs = currentShipData.reqs;
+                renderShipHistory(myReqs);
+                currentShipData.allItems = data.items || [];
+                let myItems = currentShipData.allItems.filter(i => i.status === '已到货' && i.paidStatus === '已交');
+                let requestedItemIds = new Set();
+                myReqs.forEach(r => (r.items || []).forEach(id => requestedItemIds.add(id)));
+                currentShipData.items = myItems.filter(i => !requestedItemIds.has(i.id));
+                window.currentShipSelectedIds.clear();
+                renderShipItemsPage(0);
+                document.getElementById('shipHistoryArea').classList.remove('hidden');
+                document.getElementById('shipResultArea').classList.remove('hidden');
+            } catch(e) { hideLoading(); console.error(e); showToast("查询失败，请检查密钥、CN或网络。", 'error'); }
         }
+
+
 
         function renderShipHistory(myReqs) {
             const list = document.getElementById('shipHistoryList'); list.innerHTML = '';
@@ -437,30 +364,18 @@
         window.submitBuyerFeedback = async function(reqId) {
             let status = document.getElementById(`feedbackStatus_${reqId}`).value;
             let remark = document.getElementById(`feedbackRemark_${reqId}`).value.trim();
-            
             showLoading("提交反馈中...");
             try {
-                const { data } = await db.from('leader_data').select('image_data').eq('user_id', shipUserId).single();
-                let imgData = data.image_data || {}; 
-                let reqs = JSON.parse(imgData['__SHIPPING_REQS__'] || '[]');
-                
-                let target = reqs.find(r => r.id === reqId);
-                if(target) {
-                    target.buyerFeedbackStatus = status;
-                    target.buyerFeedbackRemark = remark;
-                    imgData['__SHIPPING_REQS__'] = JSON.stringify(reqs);
-                    
-                    const { error } = await db.from('leader_data').update({ image_data: imgData }).eq('user_id', shipUserId);
-                    if(error) throw error;
-                    
-                    let localTarget = currentShipData.reqs.find(r => r.id === reqId);
-                    if(localTarget) { localTarget.buyerFeedbackStatus = status; localTarget.buyerFeedbackRemark = remark; }
-                    
-                    hideLoading(); showToast("反馈提交成功！团长那边已经能看到了。", 'success');
-                }
-            } catch(e) { hideLoading(); showToast("反馈提交失败！请检查网络后重试。", 'error'); }
+                const { error } = await db.rpc('buyer_portal_write', { p_action: 'shipping_feedback', p_key: currentShipKey, p_cn: currentShipRawCn, p_payload: { id: reqId, status, remark } });
+                if(error) throw error;
+                let localTarget = currentShipData.reqs.find(r => r.id === reqId);
+                if(localTarget) { localTarget.buyerFeedbackStatus = status; localTarget.buyerFeedbackRemark = remark; }
+                hideLoading(); showToast("反馈提交成功！团长那边已经能看到了。", 'success');
+            } catch(e) { hideLoading(); console.error(e); showToast(e.message || "反馈提交失败！请检查网络后重试。", 'error'); }
         }
-        
+
+
+
         window.updateShipSelection = function(cb) {
             if(cb.checked) window.currentShipSelectedIds.add(cb.value);
             else window.currentShipSelectedIds.delete(cb.value);
@@ -579,22 +494,32 @@
             let selected = Array.from(window.currentShipSelectedIds);
             let address = document.getElementById('shipAddress').value.trim();
             if(!address) { showToast("请填写详细的收件地址！", 'warning'); return; }
-            
-            let req = { id: generateSafeId(), cn: currentShipRawCn, items: selected, address: address, express: document.getElementById('shipExpress').value.trim(), isPaid: document.getElementById('shipIsPaid').value, status: '处理中', trackingNo: '', remark: '', time: Date.now(), buyerProofImg: window.currentBuyerUploadBase64 };
-            
+            let payload = { id: generateSafeId(), items: selected, address, express: document.getElementById('shipExpress').value.trim(), isPaid: document.getElementById('shipIsPaid').value, buyerProofImg: window.currentBuyerUploadBase64 };
             showLoading("提交中...");
             try {
-                const { data } = await db.from('leader_data').select('image_data').eq('user_id', shipUserId).single();
-                let imgData = data.image_data || {}; let latestReqs = JSON.parse(imgData['__SHIPPING_REQS__'] || '[]');
-                latestReqs.push(req); imgData['__SHIPPING_REQS__'] = JSON.stringify(latestReqs);
-                const { error } = await db.from('leader_data').update({ image_data: imgData }).eq('user_id', shipUserId);
-                if(error) throw error; hideLoading(); closeShipForm(); showToast("提交成功！", 'success'); doShippingSearch(); 
-            } catch(e) { hideLoading(); showToast("提交失败！请检查网络后重试，或联系团长。", 'error'); }
+                const { error } = await db.rpc('buyer_portal_write', { p_action: 'shipping_submit', p_key: currentShipKey, p_cn: currentShipRawCn, p_payload: payload });
+                if(error) throw error;
+                hideLoading(); closeShipForm(); showToast("提交成功！", 'success'); doShippingSearch();
+            } catch(e) { hideLoading(); console.error(e); showToast(e.message || "提交失败！请检查网络后重试，或联系团长。", 'error'); }
         }
+
+
         // ================= 排发清单导出逻辑 =================
         // openShipExportModal 定义在 shipping-export.js 中
 
         window.deleteBuyerShipReq = async function(reqId) {
+            var shipConfirmed = await showConfirmModal('确定要撤销并删除这条排发申请吗？撤销后你可以重新勾选商品发起申请。');
+            if(!shipConfirmed) return;
+            showLoading("撤销中...");
+            try {
+                const { error } = await db.rpc('buyer_portal_write', { p_action: 'shipping_cancel', p_key: currentShipKey, p_cn: currentShipRawCn, p_payload: { id: reqId } });
+                if(error) throw error;
+                hideLoading(); showToast("已成功撤销申请！", 'success'); doShippingSearch();
+            } catch(e) { hideLoading(); console.error(e); showToast(e.message || "撤销失败！请检查网络后重试。", 'error'); }
+        }
+
+
+
             var shipConfirmed = await showConfirmModal('确定要撤销并删除这条排发申请吗？撤销后你可以重新勾选商品发起申请。');
             if(!shipConfirmed) return;
             showLoading("撤销中...");
