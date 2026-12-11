@@ -2,7 +2,6 @@
 
  **Design by 秋洛 (QiuLuo)** 
 
-[![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/zhengdaode/Aoi-system)
 
 一个专为”二次元吃谷、拼团、代购”量身打造的**轻量级、无服务器 (Serverless) 纯前端排单系统**。
 
@@ -143,7 +142,7 @@ const SUPABASE_URL = 'https://your-project.supabase.co';
 const SUPABASE_KEY = 'your-anon-key';
 ```
 6. （可选）在 Supabase 开启 Custom SMTP 以解锁无限制的邮箱注册功能。
-7. 部署整个项目文件夹到任意静态托管平台 (Netlify, Vercel, GitHub Pages) 即可运行。推荐点击上方 Deploy to Netlify 按钮一键部署！
+7. 将本仓库连接到您自己的 Netlify 站点，发布目录设置为项目根目录（`.`），不要使用原作者 README 中的旧 Deploy to Netlify 按钮。
 
 ---
 
@@ -214,3 +213,10 @@ OR
 **再次感谢每一位为本项目提供建议与支持的朋友！愿天下没有难理的排表！**
 
 
+
+
+---
+
+## 本副本说明
+
+本仓库为个人用途的独立副本，基于作者主仓库固定版本 `c237f00b4720a4ff69aeb6bc13abe1d90dd6fabc` 整理。原作者：秋洛（QiuLuo），原项目：https://github.com/mossasari/Group-Buy-Management-System 。国际运费模块来源：https://github.com/zhengdaode/intl-freight-calc 。保留原项目及模块的许可证和署名要求。本副本不使用 Aoi-system，也不连接原站数据库。
