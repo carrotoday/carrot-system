@@ -1,3 +1,6 @@
+let cloudRevision = null;
+let cloudSaveQueue = Promise.resolve();
+
         async function forceRefreshData() {
             if(!currentUser) return;
             if(currentUser.isDebug) { location.reload(); return; }
@@ -6,6 +9,7 @@
                 const { data, error } = await db.from('leader_data').select('*').eq('user_id', currentUser.id).single();
                 if(error) throw error;
                 if(data) {
+                    cloudRevision = Number(data.revision || 1);
                     groupData = data.group_data || [];
                     imageUrlData = data.image_data || {};
                     document.getElementById('settingQueryKey').value = data.query_key || '';
@@ -22,21 +26,28 @@
         async function syncToCloud() {
             if(!currentUser) return;
             if(currentUser.isDebug) { saveDataLocalOnly(); updateSyncStatus('saved'); return; }
-            updateSyncStatus('saving'); clearTimeout(saveTimeout);
-            saveTimeout = setTimeout(async () => {
-                try {
-                    const { data: cloudData } = await db.from('leader_data').select('image_data').eq('user_id', currentUser.id).single();
-                    if(cloudData && cloudData.image_data) {
-                        mergeReqs('__PAYMENT_REQS__', cloudData.image_data);
-                        mergeReqs('__SHIPPING_REQS__', cloudData.image_data);
-                    }
-                    const { error } = await db.from('leader_data').update({ group_data: groupData, image_data: imageUrlData }).eq('user_id', currentUser.id);
-                    if (error) throw error;
+            updateSyncStatus('saving');
+            clearTimeout(saveTimeout);
+            saveTimeout = setTimeout(() => {
+                const groupSnapshot = JSON.parse(JSON.stringify(groupData));
+                const imageSnapshot = JSON.parse(JSON.stringify(imageUrlData));
+                cloudSaveQueue = cloudSaveQueue.then(async () => {
+                    const { data, error } = await db.rpc('leader_save_data', {
+                        p_group_data: groupSnapshot,
+                        p_image_data: imageSnapshot,
+                        p_save_group: true,
+                        p_save_image: true,
+                        p_expected_revision: cloudRevision
+                    });
+                    if(error) throw error;
+                    if(data && data.revision) cloudRevision = Number(data.revision);
                     updateSyncStatus('saved');
-                } catch (e) {
+                }).catch(e => {
+                    console.error('云端保存失败:', e);
                     updateSyncStatus('error');
-                }
-            }, 1000); 
+                    showToast(e.message || '云端保存失败，请刷新后重试。', 'error');
+                });
+            }, 700);
         }
 
 
