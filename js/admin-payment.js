@@ -14,7 +14,7 @@
             let settings = JSON.parse(imageUrlData['__PAYMENT_SETTINGS__'] || '{}');
             document.getElementById('payAdminDefaultCodeInput').value = settings['__DEFAULT__'] || '';
 
-            let reqs = JSON.parse(imageUrlData['__PAYMENT_REQS__'] || '[]'); 
+            let reqs = JSON.parse(imageUrlData['__PAYMENT_REQS__'] || '[]').filter(r => r.status !== '已删除'); 
             const list = document.getElementById('paymentAdminList'); list.innerHTML = '';
             if(reqs.length === 0) { list.innerHTML = '<p class="text-gray-400 text-sm">暂无交肾申请</p>'; return; }
             let now = Date.now(); let needSave = false;
