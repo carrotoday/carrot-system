@@ -8,7 +8,7 @@
             
             updateCurrentLocationDisplay();
 
-            let reqs = JSON.parse(imageUrlData['__SHIPPING_REQS__'] || '[]'); 
+            let reqs = JSON.parse(imageUrlData['__SHIPPING_REQS__'] || '[]').filter(r => r.status !== '已删除'); 
             const list = document.getElementById('shippingAdminList'); list.innerHTML = '';
             if(reqs.length === 0) { list.innerHTML = '<p class="text-gray-400 text-sm">暂无排发申请</p>'; return; }
             
