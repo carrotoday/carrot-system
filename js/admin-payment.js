@@ -44,33 +44,39 @@
         }
 
         window.approvePayment = async function(reqId) {
-            if(!confirm('确认该团员已交款？\n确认后，他申请的这批谷子状态将全部自动变为"已交"！')) return;
+            if(!confirm('确认该团员已交款？\\n确认后，他申请的这批谷子状态将全部自动变为"已交"！')) return;
             showLoading("审批中...");
             try {
-                let reqs = JSON.parse(imageUrlData['__PAYMENT_REQS__'] || '[]'); let target = reqs.find(r => r.id === reqId);
-                if(target) {
-                    target.status = '审核通过';
-                    groupData.forEach(item => { if(target.items.includes(item.id)) item.paidStatus = '已交'; });
-                    imageUrlData['__PAYMENT_REQS__'] = JSON.stringify(reqs);
-                    saveDataLocalOnly(); await syncToCloud(); renderPaymentAdmin();
-                    if(document.getElementById('page-manage').classList.contains('hidden') === false) renderManageTable();
-                    hideLoading(); showToast("审批通过，相关谷子已自动更新为【已交】状态！", 'success');
-                }
-            } catch(e) { hideLoading(); showToast("审批失败！", 'error'); }
+                const { error } = await db.rpc('leader_manage_payment_request', { p_action: 'approve', p_req_id: reqId });
+                if(error) throw error;
+                await forceRefreshData();
+                renderPaymentAdmin();
+                if(document.getElementById('page-manage').classList.contains('hidden') === false) renderManageTable();
+                showToast("审批通过，相关谷子已自动更新为【已交】状态！", 'success');
+            } catch(e) { hideLoading(); console.error(e); showToast(e.message || "审批失败！", 'error'); }
         }
 
         window.rejectPayment = async function(reqId) {
-            let reason = prompt('请输入驳回原因 (团员可见):', '截图模糊或金额不对'); if(reason === null) return;
+            let reason = prompt('请输入驳回原因 (团员可见):', '截图模糊或金额不对');
+            if(reason === null) return;
             showLoading("驳回中...");
             try {
-                let reqs = JSON.parse(imageUrlData['__PAYMENT_REQS__'] || '[]'); let target = reqs.find(r => r.id === reqId);
-                if(target) { target.status = '被驳回'; target.remark = reason; imageUrlData['__PAYMENT_REQS__'] = JSON.stringify(reqs); saveImageUrlData(); renderPaymentAdmin(); hideLoading(); }
-            } catch(e) { hideLoading(); showToast("操作失败！", 'error'); }
+                const { error } = await db.rpc('leader_manage_payment_request', { p_action: 'reject', p_req_id: reqId, p_remark: reason });
+                if(error) throw error;
+                await forceRefreshData();
+                renderPaymentAdmin();
+                showToast("已驳回该交肾申请。", 'success');
+            } catch(e) { hideLoading(); console.error(e); showToast(e.message || "操作失败！", 'error'); }
         }
 
-        window.deletePaymentReq = function(reqId) {
+        window.deletePaymentReq = async function(reqId) {
             if(!confirm('确定要删除这条申请记录吗？(仅删除记录，不影响谷子状态)')) return;
-            dismissedReqIds.add(reqId);
-            let reqs = JSON.parse(imageUrlData['__PAYMENT_REQS__'] || '[]'); reqs = reqs.filter(r => r.id !== reqId);
-            imageUrlData['__PAYMENT_REQS__'] = JSON.stringify(reqs); saveImageUrlData(); renderPaymentAdmin();
+            showLoading("删除中...");
+            try {
+                const { error } = await db.rpc('leader_manage_payment_request', { p_action: 'delete', p_req_id: reqId });
+                if(error) throw error;
+                await forceRefreshData();
+                renderPaymentAdmin();
+                showToast("交肾申请记录已删除。", 'success');
+            } catch(e) { hideLoading(); console.error(e); showToast(e.message || "删除失败！", 'error'); }
         }
