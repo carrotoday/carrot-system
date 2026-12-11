@@ -517,28 +517,3 @@
                 hideLoading(); showToast("已成功撤销申请！", 'success'); doShippingSearch();
             } catch(e) { hideLoading(); console.error(e); showToast(e.message || "撤销失败！请检查网络后重试。", 'error'); }
         }
-
-
-
-            var shipConfirmed = await showConfirmModal('确定要撤销并删除这条排发申请吗？撤销后你可以重新勾选商品发起申请。');
-            if(!shipConfirmed) return;
-            showLoading("撤销中...");
-            try {
-                const { data } = await db.from('leader_data').select('image_data').eq('user_id', shipUserId).single();
-                let imgData = data.image_data || {};
-                let latestReqs = JSON.parse(imgData['__SHIPPING_REQS__'] || '[]');
-                
-                latestReqs = latestReqs.filter(r => r.id !== reqId);
-                imgData['__SHIPPING_REQS__'] = JSON.stringify(latestReqs);
-                
-                const { error } = await db.from('leader_data').update({ image_data: imgData }).eq('user_id', shipUserId);
-                if(error) throw error;
-                
-                hideLoading();
-                showToast("已成功撤销申请！", 'success');
-                doShippingSearch(); 
-            } catch(e) {
-                hideLoading();
-                showToast("撤销失败！请检查网络后重试。", 'error');
-            }
-        }
