@@ -154,38 +154,6 @@
             }
         }
 
-                target[field] = value;
-                imgData['__SHIPPING_REQS__'] = JSON.stringify(reqs);
-
-                if (field === 'status') {
-                    let itemsUpdated = false;
-                    groupData.forEach(item => {
-                        if (target.items.includes(item.id)) {
-                            if (value === '已排发' && item.status !== '已排发') {
-                                item.status = '已排发'; itemsUpdated = true;
-                            } else if (value !== '已排发' && item.status === '已排发') {
-                                item.status = '已到货'; itemsUpdated = true;
-                            }
-                        }
-                    });
-                    if (itemsUpdated) {
-                        await db.from('leader_data').update({ group_data: groupData, image_data: imgData }).eq('user_id', currentUser.id);
-                    } else {
-                        await db.from('leader_data').update({ image_data: imgData }).eq('user_id', currentUser.id);
-                    }
-                } else {
-                    await db.from('leader_data').update({ image_data: imgData }).eq('user_id', currentUser.id);
-                }
-
-                imageUrlData['__SHIPPING_REQS__'] = JSON.stringify(reqs);
-                saveDataLocalOnly();
-                renderShippingAdmin();
-                hideLoading();
-            } catch(e) {
-                hideLoading();
-                showToast("操作失败，请检查网络！", 'error');
-            }
-        }            
 
         // P16: 图床配置独立渲染
         window.renderImageHostConfig = function() {
