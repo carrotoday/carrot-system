@@ -82,10 +82,12 @@ begin
     v_img := jsonb_set(v_img,'{__SHIPPING_REQS__}',to_jsonb(v_reqs::text),true);
   else raise exception '未知操作';
   end if;
-  update public.leader_data set image_data=v_img, revision=revision+1, updated_at=now() where user_id=v_row.user_id;
+  update public.leader_data set image_data=v_img, updated_at=now() where user_id=v_row.user_id;
   return jsonb_build_object('success',true);
 end;
 $function$
+
+
 
 
 revoke execute on function private._buyer_portal_write(text,text,text,jsonb) from public, anon;
