@@ -91,26 +91,51 @@ async function handleLogout() {
 }
 
 async function initCloudData() {
+    let loadSucceeded = false;
     try {
-        // 调试账户：从 localStorage 读取数据
         if (currentUser.isDebug) {
+            cloudRevision = null;
             const saved = localStorage.getItem('groupData_V4');
             if (saved) groupData = JSON.parse(saved);
             const savedImg = localStorage.getItem('imageUrlData_V1');
             if (savedImg) imageUrlData = JSON.parse(savedImg);
-            showScreen('dashboard-screen'); updateBatchDatalist(); switchTab('input');
-            if (typeof applyBackground === 'function') applyBackground();
-            if (typeof applyFeatureToggles === 'function') applyFeatureToggles();
+            loadSucceeded = true;
             return;
         }
         showLoading('正在拉取数据...');
-        const { data, error } = await db.from('leader_data').select('*').eq('user_id', currentUser.id).single();
+        const { data, error } = await db.from('leader_data').select('*').eq('user_id', currentUser.id).maybeSingle();
+        if(error) throw error;
         if(data) {
             cloudRevision = Number(data.revision || 1);
-            groupData = data.group_data || []; imageUrlData = data.image_data || {};
+            groupData = data.group_data || [];
+            imageUrlData = data.image_data || {};
             document.getElementById('settingQueryKey').value = data.query_key || '';
-        } else { await db.from('leader_data').insert({ user_id: currentUser.id, group_data: [], image_data: {} }); }
-    } catch(e) {} finally { hideLoading(); showScreen('dashboard-screen'); updateBatchDatalist(); switchTab('input'); if (typeof applyBackground === 'function') applyBackground(); if (typeof applyFeatureToggles === 'function') applyFeatureToggles(); }
+        } else {
+            const { data: created, error: createError } = await db.from('leader_data')
+                .insert({ user_id: currentUser.id, group_data: [], image_data: {} })
+                .select('revision').single();
+            if(createError) throw createError;
+            cloudRevision = Number(created?.revision || 1);
+            groupData = [];
+            imageUrlData = {};
+        }
+        saveDataLocalOnly();
+        loadSucceeded = true;
+    } catch(e) {
+        console.error('团队数据初始化失败:', e);
+        showToast(e.message || '团队数据加载失败，请检查网络或数据库权限。', 'error');
+    } finally {
+        hideLoading();
+        if(loadSucceeded) {
+            showScreen('dashboard-screen');
+            updateBatchDatalist();
+            switchTab('input');
+            if (typeof applyBackground === 'function') applyBackground();
+            if (typeof applyFeatureToggles === 'function') applyFeatureToggles();
+        } else {
+            showScreen('portal-screen');
+        }
+    }
 }
 
 // 页面启动时检查是否已登录（放在 auth.js 末尾，确保 initCloudData 已定义）
