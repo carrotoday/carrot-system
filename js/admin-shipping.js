@@ -113,30 +113,14 @@
         }
 
         window.deleteShipAdminReq = async function(reqId) {
-            if(!confirm('⚠️ 确定要永久删除这条排发申请吗？\n删除后不可恢复！')) return;
-            
+            if(!confirm('⚠️ 确定要永久删除这条排发申请吗？\\n删除后不可恢复！')) return;
             showLoading("同步删除中...");
             try {
-                const { data, error } = await db.from('leader_data').select('image_data').eq('user_id', currentUser.id).single();
+                const { error } = await db.rpc('leader_manage_shipping_request', { p_action: 'delete', p_req_id: reqId });
                 if(error) throw error;
-                let imgData = data.image_data || {};
-                let reqs = JSON.parse(imgData['__SHIPPING_REQS__'] || '[]');
-                
-                let existing = reqs.find(r => r.id === reqId);
-                if(!existing) {
-                    hideLoading(); showToast("该申请已被团员撤销！", 'warning');
-                } else {
-                    reqs = reqs.filter(r => r.id !== reqId);
-                    imgData['__SHIPPING_REQS__'] = JSON.stringify(reqs);
-                    const { error: updErr } = await db.from('leader_data').update({ image_data: imgData }).eq('user_id', currentUser.id);
-                    if(updErr) throw updErr;
-                }
-                
-                imageUrlData['__SHIPPING_REQS__'] = JSON.stringify(reqs);
-                saveDataLocalOnly();
-                renderShippingAdmin();
-                hideLoading();
-            } catch(e) { hideLoading(); showToast("操作失败，请检查网络！", 'error'); }
+                await forceRefreshData();
+                showToast("排发申请已删除。", 'success');
+            } catch(e) { hideLoading(); console.error(e); showToast(e.message || "操作失败，请检查网络！", 'error'); }
         }
 
         window.setBatchLocation = function() {
@@ -156,24 +140,19 @@
             }
         }
 
-        window.updateShipAdminReq = async function(reqId, field, value) { 
+        window.updateShipAdminReq = async function(reqId, field, value) {
             showLoading("同步更新中...");
             try {
-                const { data, error } = await db.from('leader_data').select('image_data').eq('user_id', currentUser.id).single();
+                const { error } = await db.rpc('leader_manage_shipping_request', { p_action: 'update', p_req_id: reqId, p_field: field, p_value: String(value ?? '') });
                 if(error) throw error;
-                
-                let imgData = data.image_data || {};
-                let reqs = JSON.parse(imgData['__SHIPPING_REQS__'] || '[]');
-                let target = reqs.find(r => r.id === reqId);
-
-                if(!target) {
-                    hideLoading();
-                    showToast("更新失败：该申请刚刚已被团员撤销！", 'warning');
-                    imageUrlData['__SHIPPING_REQS__'] = JSON.stringify(reqs);
-                    saveDataLocalOnly();
-                    renderShippingAdmin();
-                    return;
-                }
+                await forceRefreshData();
+                showToast("排发申请已更新。", 'success');
+            } catch(e) {
+                hideLoading();
+                console.error(e);
+                showToast(e.message || "操作失败，请检查网络！", 'error');
+            }
+        }
 
                 target[field] = value;
                 imgData['__SHIPPING_REQS__'] = JSON.stringify(reqs);
