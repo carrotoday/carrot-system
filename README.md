@@ -108,43 +108,10 @@
 
 1. 克隆本仓库。
 2. 在 [Supabase](https://supabase.com/) 创建新项目。
-3. 在 Supabase SQL Editor 中运行以下初始化脚本，建立表结构并配置 RLS 权限：
-
-```sql
--- 1. 创建核心数据表 (自带级联删除)
-CREATE TABLE leader_data (
-  user_id uuid references auth.users ON DELETE CASCADE primary key, 
-  query_key text unique,                                            
-  group_data jsonb default '[]',                                    
-  image_data jsonb default '{}',                                    
-  updated_at timestamp with time zone default timezone('utc'::text, now())
-);
-
--- 2. 开启行级安全策略 (RLS)
-ALTER TABLE leader_data ENABLE ROW LEVEL SECURITY;
-
--- 3. 团长增删改查自己数据的权限
-CREATE POLICY "团长完全管理自己的数据" ON leader_data
-  FOR ALL USING (auth.uid() = user_id);
-
--- 4. 团员免登录查询权限
-CREATE POLICY "允许公开读取数据" ON leader_data
-  FOR SELECT USING (true);
-
--- 5. 团员免登录提交申请权限
-CREATE POLICY "允许公开提交申请" ON leader_data
-  FOR UPDATE USING (true) WITH CHECK (true);
-```
-4. 提取您的 Supabase URL 和 ANON KEY。
-5. 在 index.html 的配置区替换常量：
-```js
-const SUPABASE_URL = 'https://your-project.supabase.co';
-const SUPABASE_KEY = 'your-anon-key';
-```
-6. （可选）在 Supabase 开启 Custom SMTP 以解锁无限制的邮箱注册功能。
-7. 将本仓库连接到您自己的 Netlify 站点，发布目录设置为项目根目录（`.`），不要使用原作者 README 中的旧 Deploy to Netlify 按钮。
-
----
+3. 在 Supabase SQL Editor 中执行本仓库的迁移文件：`supabase/migrations/20261211133805_secure_buyer_portal.sql`。该迁移建立团长数据表、所有权 RLS、团员按 CN 隔离查询与申请 RPC。不要使用早期版本中允许匿名读取整张表或直接更新整份团队 JSON 的旧策略。
+4. 在 Supabase 项目设置中获取 Project URL 和 Publishable key，将它们填入 `index.html` 的 `SUPABASE_URL` 与 `SUPABASE_KEY`。禁止把 Service Role / Secret key 放入前端。
+5. 团长注册后，系统会为该登录用户建立独立数据行；团员仍使用「查询密钥 + CN」免登录查询。
+6. 将整个仓库连接到 Netlify，发布目录设为项目根目录 `.`。国际运费计算器已包含在 `intl-freight-calc/` 子目录，无需并排放置第二个仓库。
 
 ## ⚠️ 安全注意事项 (Security)
 
@@ -157,6 +124,16 @@ const SUPABASE_KEY = 'your-anon-key';
 2. 定期更换 `query_key`
 3. 不要将 Supabase Service Role Key 放入前端代码（ANON_KEY 已足够）
 4. 在 Supabase 控制台开启 RLS 审计日志
+
+
+
+### 本副本数据库安全说明
+
+- 匿名角色不能直接读取或修改 `leader_data` 表。
+- 团员查询、吃谷排名、付款/排发申请通过数据库 RPC 执行；查询只返回匹配 CN 的商品、对应柄图与该 CN 的申请记录。
+- 团长数据写入由登录用户身份和行级安全策略保护，并使用版本号检查及原子保存。
+- 团员申请由数据库锁定团队行后追加，避免与团长保存时互相覆盖。
+- 修改数据库结构时，请同时更新 `supabase/migrations/` 中的迁移文件。
 
 ### XSS 防护
 
