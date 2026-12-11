@@ -282,9 +282,9 @@
             
             let displayReqs = myReqs.slice().reverse();
             displayReqs.forEach(req => {
-                let badge = req.status==='已排发'?'bg-green-500':req.status==='需补邮'?'bg-red-500':'bg-yellow-500';
+                let badge = req.status==='已排发'?'bg-green-500':req.status==='需补邮'?'bg-red-500':req.status==='已撤销'?'bg-gray-400':'bg-yellow-500';
                 
-                let deleteBtnHtml = req.status !== '已排发' 
+                let deleteBtnHtml = req.status !== '已排发' && req.status !== '已撤销' 
                     ? `<button onclick="event.stopPropagation(); deleteBuyerShipReq('${req.id}')" class="text-[10px] bg-red-50 text-red-500 border border-red-200 px-1.5 py-0.5 rounded hover:bg-red-100 ml-2">撤销申请</button>` 
                     : '';
 
@@ -508,12 +508,12 @@
         // openShipExportModal 定义在 shipping-export.js 中
 
         window.deleteBuyerShipReq = async function(reqId) {
-            var shipConfirmed = await showConfirmModal('确定要撤销并删除这条排发申请吗？撤销后你可以重新勾选商品发起申请。');
+            var shipConfirmed = await showConfirmModal('确定要撤销这条排发申请吗？撤销后你可以重新勾选商品发起申请。');
             if(!shipConfirmed) return;
             showLoading("撤销中...");
             try {
                 const { error } = await db.rpc('buyer_portal_write', { p_action: 'shipping_cancel', p_key: currentShipKey, p_cn: currentShipRawCn, p_payload: { id: reqId } });
                 if(error) throw error;
-                hideLoading(); showToast("已成功撤销申请！", 'success'); doShippingSearch();
+                hideLoading(); showToast("已撤销申请，可以重新选择商品申请排发。", 'success'); doShippingSearch();
             } catch(e) { hideLoading(); console.error(e); showToast(e.message || "撤销失败！请检查网络后重试。", 'error'); }
         }
