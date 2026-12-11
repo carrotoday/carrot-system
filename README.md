@@ -108,7 +108,7 @@
 
 1. 克隆本仓库。
 2. 在 [Supabase](https://supabase.com/) 创建新项目。
-3. 在 Supabase SQL Editor 中执行本仓库的迁移文件：`supabase/migrations/20261211133805_secure_buyer_portal.sql`。该迁移建立团长数据表、所有权 RLS、团员按 CN 隔离查询与申请 RPC。不要使用早期版本中允许匿名读取整张表或直接更新整份团队 JSON 的旧策略。
+3. 按时间顺序执行 `supabase/migrations/` 目录中的全部 SQL 迁移文件。迁移会建立团长数据表、所有权 RLS、团员按 CN 隔离查询与申请 RPC，以及原子保存机制。不要使用早期版本中允许匿名读取整张表或直接更新整份团队 JSON 的旧策略。
 4. 在 Supabase 项目设置中获取 Project URL 和 Publishable key，将它们填入 `index.html` 的 `SUPABASE_URL` 与 `SUPABASE_KEY`。禁止把 Service Role / Secret key 放入前端。
 5. 团长注册后，系统会为该登录用户建立独立数据行；团员仍使用「查询密钥 + CN」免登录查询。
 6. 将整个仓库连接到 Netlify，发布目录设为项目根目录 `.`。国际运费计算器已包含在 `intl-freight-calc/` 子目录，无需并排放置第二个仓库。
