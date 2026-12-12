@@ -82,6 +82,32 @@ let cloudSaveQueue = Promise.resolve();
         }
 
 
+        // 批量导入使用数据库追加式 RPC，避免整份订单数组被旧页面状态覆盖。
+        async function syncImportedOrdersImmediately(records) {
+            if(!currentUser || currentUser.isDebug) return { success: false };
+            clearTimeout(saveTimeout);
+            updateSyncStatus('saving');
+            const saveTask = cloudSaveQueue.then(async () => {
+                const { data, error } = await db.rpc('leader_import_orders', {
+                    p_new_records: records,
+                    p_expected_revision: cloudRevision
+                });
+                if(error) throw error;
+                if(!data || data.success !== true) throw new Error('数据库未确认导入结果');
+                if(data.revision) cloudRevision = Number(data.revision);
+                updateSyncStatus('saved');
+                return data;
+            }).catch(e => {
+                console.error('批量导入云端保存失败:', e);
+                updateSyncStatus('error');
+                showToast(e.message || '批量导入云端保存失败，请刷新后重试。', 'error');
+                return { success: false };
+            });
+            cloudSaveQueue = saveTask.then(() => undefined);
+            return await saveTask;
+        }
+
+
         function mergeReqs(key, cloudImgData) {
             let localReqs = JSON.parse(imageUrlData[key] || '[]');
             let cloudReqs = JSON.parse(cloudImgData[key] || '[]');
