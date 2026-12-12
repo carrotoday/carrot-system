@@ -387,6 +387,7 @@
 
             let newRecords = [];
             let hasNewImage = false;
+            let importedImageData = null;
 
             if (isMatrix) {
                 try {
@@ -502,7 +503,8 @@
                         let url = String(row[colMap.imgUrl]).trim();
                         if (url && batch && category && character) {
                             let key = `${batch}|${category}|${character}`;
-                            imageUrlData[key] = url;
+                            if(!importedImageData) importedImageData = { ...imageUrlData };
+                            importedImageData[key] = url;
                             hasNewImage = true;
                         }
                     }
@@ -510,14 +512,31 @@
             }
 
             if(newRecords.length > 0) {
-                const existingIds = new Set(groupData.map(item => item.id));
-                const recordsToImport = newRecords.filter(item => item.id && !existingIds.has(item.id));
+                // 同时去重云端已有 ID 和当前文件内重复 ID。
+                const existingIds = new Set(groupData.map(item => String(item.id || '').trim()).filter(Boolean));
+                const incomingIds = new Set();
+                const recordsToImport = [];
+                for(const record of newRecords) {
+                    const id = String(record.id || '').trim();
+                    if(!id || existingIds.has(id) || incomingIds.has(id)) continue;
+                    record.id = id;
+                    incomingIds.add(id);
+                    recordsToImport.push(record);
+                }
                 if(recordsToImport.length === 0) {
-                    showToast('文件中的订单 ID 已全部存在，没有新增数据。', 'warning');
+                    showToast('文件中的订单 ID 已全部存在，或没有有效的唯一 ID，没有新增数据。', 'warning');
                     return;
                 }
+
+                // 先保存导入前尚未完成的编辑，避免取消防抖定时器时丢失修改。
+                const pendingEditsSaved = await syncToCloudImmediately(true, true);
+                if(!pendingEditsSaved) {
+                    showToast('导入已暂停：此前的订单修改尚未成功保存，请检查网络后重试。', 'error');
+                    return;
+                }
+
                 const importResult = await syncImportedOrdersImmediately(recordsToImport);
-                if(!importResult || importResult.success !== true || importResult.inserted_count !== recordsToImport.length) {
+                if(!importResult || importResult.success !== true || Number(importResult.inserted_count) !== recordsToImport.length) {
                     showToast('云端未能确认全部导入订单，请勿刷新；请检查网络后重试。', 'error');
                     return;
                 }
@@ -525,7 +544,15 @@
                 saveDataLocalOnly();
                 updateBatchDatalist();
                 let imageSaved = true;
-                if(hasNewImage) imageSaved = await syncToCloudImmediately(false, true);
+                if(hasNewImage) {
+                    const previousImageData = imageUrlData;
+                    imageUrlData = importedImageData || { ...imageUrlData };
+                    imageSaved = await syncToCloudImmediately(false, true);
+                    if(!imageSaved) {
+                        imageUrlData = previousImageData;
+                        saveDataLocalOnly();
+                    }
+                }
                 updateSidebar();
                 renderManageTable();
                 if(imageSaved) {
