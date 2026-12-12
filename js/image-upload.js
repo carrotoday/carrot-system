@@ -49,23 +49,8 @@
             const fieldName = config.field || 'image';
             const token = config.token || '';
             formData.append(fieldName, imageFile);
-            // The API is hosted on img.scdn.io; ESA is a selectable image CDN, not the API host.
-            if (config.cdnDomain) formData.append('cdn_domain', config.cdnDomain);
-            else formData.append('cdn_domain', 'esaimg.cdn1.vip');
 
             let apiUrl = getImageApiUrl();
-            if (!apiUrl) {
-                showToast('请先在「云端设置 → 图床配置」填写完整 API 地址。', 'error');
-                return null;
-            }
-            try {
-                const parsedApiUrl = new URL(apiUrl);
-                if (!['http:', 'https:'].includes(parsedApiUrl.protocol)) throw new Error('API 地址必须以 http:// 或 https:// 开头');
-                apiUrl = parsedApiUrl.toString();
-            } catch (urlError) {
-                showToast('图床 API 地址格式不正确：' + urlError.message, 'error');
-                return null;
-            }
             if (token && config.tokenIn === 'url') {
                 apiUrl += (apiUrl.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(token);
             }
@@ -78,18 +63,10 @@
 
                 const response = await fetch(apiUrl, { method: 'POST', body: formData, headers });
                 const text = await response.text();
-                const contentType = response.headers.get('content-type') || '未知';
                 let result;
                 try { result = JSON.parse(text); } catch(e) {
-                    const preview = text.replace(/\\s+/g, ' ').trim().slice(0, 160);
-                    console.error("图床返回非JSON:", { status: response.status, contentType, bodyPreview: preview });
-                    showToast(`图床接口未返回 JSON（HTTP ${response.status}，${contentType}）。请核对 API 地址是否为完整上传接口，而不是 CDN 图片域名。`, 'error');
-                    return null;
-                }
-                if (!response.ok) {
-                    const errMsg = result?.message || result?.error || `HTTP ${response.status}`;
-                    console.error('图床 HTTP 错误:', response.status, result);
-                    showToast('图床拒绝上传：' + errMsg, 'error');
+                    console.error("图床返回非JSON:", text.substring(0, 200));
+                    showToast('图床返回格式异常，请检查API地址是否正确', 'error');
                     return null;
                 }
 
