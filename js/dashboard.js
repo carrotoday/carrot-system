@@ -511,8 +511,9 @@
 
             if(newRecords.length > 0) {
                 groupData.push(...newRecords);
+                // saveData() 同时保存订单和柄图；不要再调用 saveImageUrlData()，
+                // 否则它会清除 saveData() 的防抖定时器，只提交柄图而漏掉订单。
                 saveData();
-                if (hasNewImage) saveImageUrlData();
                 updateSidebar();
                 renderManageTable();
                 showToast(`成功智能识别并导入 ${newRecords.length} 条排单数据！已同步至云端。`, 'success');
