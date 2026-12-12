@@ -160,12 +160,10 @@
             let hostConfig = JSON.parse(imageUrlData['__IMAGE_HOST_CONFIG__'] || '{}');
             let html = `
             <div class="flex flex-col gap-2">
-                <div><label class="text-xs text-indigo-600">图床 API 地址</label><input type="url" id="host_api_url" value="${escapeHtml(hostConfig.api || 'https://img.scdn.io/api/v1.php')}" placeholder="https://img.scdn.io/api/v1.php" class="w-full border border-gray-300 focus:border-indigo-500 rounded px-2 py-1 text-sm"></div>
-                <div><label class="text-xs text-indigo-600">图片 CDN 域名</label><input type="text" id="host_cdn_domain" value="${escapeHtml(hostConfig.cdnDomain || 'esaimg.cdn1.vip')}" placeholder="esaimg.cdn1.vip" class="w-full border border-gray-300 focus:border-indigo-500 rounded px-2 py-1 text-sm"></div>
-                <div><label class="text-xs text-indigo-600">表单字段名 (默认: image)</label><input type="text" id="host_field" value="${escapeHtml(hostConfig.field || 'image')}" placeholder="image" class="w-full border border-gray-300 focus:border-indigo-500 rounded px-2 py-1 text-sm"></div>
-                <div><label class="text-xs text-indigo-600">API Token/密钥 (可选)</label><input type="password" id="host_token" value="${escapeHtml(hostConfig.token || '')}" placeholder="留空则不使用认证" class="w-full border border-gray-300 focus:border-indigo-500 rounded px-2 py-1 text-sm" autocomplete="off"></div>
-                <div><label class="text-xs text-indigo-600">响应中图片URL的JSON路径 (可选，例: data.url)</label><input type="text" id="host_resp_path" value="${escapeHtml(hostConfig.respPath || '')}" placeholder="留空则自动识别" class="w-full border border-gray-300 focus:border-indigo-500 rounded px-2 py-1 text-sm"></div>
-                <p class="text-xs text-gray-500">API 地址与图片 CDN 域名不同：API 使用 img.scdn.io，图片外链可使用 esaimg.cdn1.vip。</p>
+                <div><label class="text-xs text-indigo-600">图床 API 地址</label><input type="text" id="host_api_url" value="${hostConfig.api || ''}" placeholder="https://your-image-host.example.com/api" class="w-full border border-gray-300 focus:border-indigo-500 rounded px-2 py-1 text-sm"></div>
+                <div><label class="text-xs text-indigo-600">表单字段名 (默认: image)</label><input type="text" id="host_field" value="${hostConfig.field || ''}" placeholder="image" class="w-full border border-gray-300 focus:border-indigo-500 rounded px-2 py-1 text-sm"></div>
+                <div><label class="text-xs text-indigo-600">API Token/密钥 (可选)</label><input type="text" id="host_token" value="${hostConfig.token || ''}" placeholder="留空则不使用认证" class="w-full border border-gray-300 focus:border-indigo-500 rounded px-2 py-1 text-sm"></div>
+                <div><label class="text-xs text-indigo-600">响应中图片URL的JSON路径 (可选，例: data.links.url)</label><input type="text" id="host_resp_path" value="${hostConfig.respPath || ''}" placeholder="留空则自动识别" class="w-full border border-gray-300 focus:border-indigo-500 rounded px-2 py-1 text-sm"></div>
             </div>`;
             document.getElementById('cloudImageHostConfig').innerHTML = html;
         };
@@ -173,15 +171,10 @@
         // P16: 图床配置独立保存
         window.saveImageHostConfig = async function() {
             let hostApi = document.getElementById('host_api_url').value.trim();
-            let hostCdnDomain = document.getElementById('host_cdn_domain').value.trim();
-            let hostField = document.getElementById('host_field').value.trim() || 'image';
+            let hostField = document.getElementById('host_field').value.trim();
             let hostToken = document.getElementById('host_token').value.trim();
             let hostRespPath = document.getElementById('host_resp_path').value.trim();
-            if (!(hostApi.startsWith('https://') || hostApi.startsWith('http://'))) {
-                showToast('API 地址必须以 https:// 或 http:// 开头。', 'error');
-                return;
-            }
-            imageUrlData['__IMAGE_HOST_CONFIG__'] = JSON.stringify({ api: hostApi, cdnDomain: hostCdnDomain, field: hostField, token: hostToken, respPath: hostRespPath });
+            imageUrlData['__IMAGE_HOST_CONFIG__'] = JSON.stringify({ api: hostApi, field: hostField, token: hostToken, respPath: hostRespPath });
             saveImageUrlData();
             showToast('图床配置保存成功！', 'success');
         };
