@@ -67,3 +67,6 @@
 ## v1.2.0 and earlier
 
 See git history for details prior to v1.3.0.
+
+### Fixed
+- 修复 Excel/CSV 批量导入包含柄图链接时，后续柄图保存调用取消订单云端保存定时器，导致导入订单刷新后丢失的问题。订单与柄图统一通过一次完整保存同步。
