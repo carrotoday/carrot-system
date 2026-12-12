@@ -341,7 +341,7 @@
 
             if (fileName.endsWith('.xls') || fileName.endsWith('.xlsx')) {
                 const reader = new FileReader();
-                reader.onload = function(e) {
+                reader.onload = async function(e) {
                     try {
                         const data = new Uint8Array(e.target.result);
                         const workbook = XLSX.read(data, {type: 'array'});
