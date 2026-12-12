@@ -29,6 +29,7 @@ let cloudSaveQueue = Promise.resolve();
             updateSyncStatus('saving');
             clearTimeout(saveTimeout);
             saveTimeout = setTimeout(() => {
+                saveTimeout = null;
                 const groupSnapshot = saveGroup ? JSON.parse(JSON.stringify(groupData)) : null;
                 const imageSnapshot = saveImage ? JSON.parse(JSON.stringify(imageUrlData)) : null;
                 cloudSaveQueue = cloudSaveQueue.then(async () => {
@@ -56,6 +57,7 @@ let cloudSaveQueue = Promise.resolve();
             if(!currentUser) return false;
             if(currentUser.isDebug) { saveDataLocalOnly(); updateSyncStatus('saved'); return true; }
             clearTimeout(saveTimeout);
+            saveTimeout = null;
             updateSyncStatus('saving');
             const groupSnapshot = saveGroup ? JSON.parse(JSON.stringify(groupData)) : null;
             const imageSnapshot = saveImage ? JSON.parse(JSON.stringify(imageUrlData)) : null;
@@ -68,7 +70,10 @@ let cloudSaveQueue = Promise.resolve();
                     p_expected_revision: cloudRevision
                 });
                 if(error) throw error;
-                if(data && data.revision) cloudRevision = Number(data.revision);
+                if(!data || data.success !== true || !Number.isFinite(Number(data.revision))) {
+                    throw new Error('数据库未确认保存结果');
+                }
+                cloudRevision = Number(data.revision);
                 updateSyncStatus('saved');
                 return true;
             }).catch(e => {
@@ -85,7 +90,7 @@ let cloudSaveQueue = Promise.resolve();
         // 批量导入使用数据库追加式 RPC，避免整份订单数组被旧页面状态覆盖。
         async function syncImportedOrdersImmediately(records) {
             if(!currentUser || currentUser.isDebug) return { success: false };
-            clearTimeout(saveTimeout);
+            if(!Array.isArray(records) || records.length < 1) return { success: false };
             updateSyncStatus('saving');
             const saveTask = cloudSaveQueue.then(async () => {
                 const { data, error } = await db.rpc('leader_import_orders', {
@@ -93,8 +98,12 @@ let cloudSaveQueue = Promise.resolve();
                     p_expected_revision: cloudRevision
                 });
                 if(error) throw error;
-                if(!data || data.success !== true) throw new Error('数据库未确认导入结果');
-                if(data.revision) cloudRevision = Number(data.revision);
+                if(!data || data.success !== true ||
+                   Number(data.inserted_count) !== records.length ||
+                   !Number.isFinite(Number(data.revision))) {
+                    throw new Error('数据库确认的导入数量与提交数量不一致');
+                }
+                cloudRevision = Number(data.revision);
                 updateSyncStatus('saved');
                 return data;
             }).catch(e => {
