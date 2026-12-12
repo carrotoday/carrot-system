@@ -51,6 +51,37 @@ let cloudSaveQueue = Promise.resolve();
         }
 
 
+        // 批量导入使用立即保存，确保成功提示出现前云端写入已经完成。
+        async function syncToCloudImmediately(saveGroup = true, saveImage = true) {
+            if(!currentUser) return false;
+            if(currentUser.isDebug) { saveDataLocalOnly(); updateSyncStatus('saved'); return true; }
+            clearTimeout(saveTimeout);
+            updateSyncStatus('saving');
+            const groupSnapshot = saveGroup ? JSON.parse(JSON.stringify(groupData)) : null;
+            const imageSnapshot = saveImage ? JSON.parse(JSON.stringify(imageUrlData)) : null;
+            const saveTask = cloudSaveQueue.then(async () => {
+                const { data, error } = await db.rpc('leader_save_data', {
+                    p_group_data: groupSnapshot,
+                    p_image_data: imageSnapshot,
+                    p_save_group: saveGroup,
+                    p_save_image: saveImage,
+                    p_expected_revision: cloudRevision
+                });
+                if(error) throw error;
+                if(data && data.revision) cloudRevision = Number(data.revision);
+                updateSyncStatus('saved');
+                return true;
+            }).catch(e => {
+                console.error('云端保存失败:', e);
+                updateSyncStatus('error');
+                showToast(e.message || '云端保存失败，请刷新后重试。', 'error');
+                return false;
+            });
+            cloudSaveQueue = saveTask.then(() => undefined);
+            return await saveTask;
+        }
+
+
         function mergeReqs(key, cloudImgData) {
             let localReqs = JSON.parse(imageUrlData[key] || '[]');
             let cloudReqs = JSON.parse(cloudImgData[key] || '[]');
