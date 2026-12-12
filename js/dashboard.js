@@ -510,17 +510,28 @@
             }
 
             if(newRecords.length > 0) {
-                groupData.push(...newRecords);
-                // 导入是批量写入：立即提交订单和柄图，避免防抖保存尚未执行时刷新页面。
+                const existingIds = new Set(groupData.map(item => item.id));
+                const recordsToImport = newRecords.filter(item => item.id && !existingIds.has(item.id));
+                if(recordsToImport.length === 0) {
+                    showToast('文件中的订单 ID 已全部存在，没有新增数据。', 'warning');
+                    return;
+                }
+                const importResult = await syncImportedOrdersImmediately(recordsToImport);
+                if(!importResult || importResult.success !== true || importResult.inserted_count !== recordsToImport.length) {
+                    showToast('云端未能确认全部导入订单，请勿刷新；请检查网络后重试。', 'error');
+                    return;
+                }
+                groupData.push(...recordsToImport);
                 saveDataLocalOnly();
                 updateBatchDatalist();
-                const cloudSaved = await syncToCloudImmediately(true, true);
+                let imageSaved = true;
+                if(hasNewImage) imageSaved = await syncToCloudImmediately(false, true);
                 updateSidebar();
                 renderManageTable();
-                if (cloudSaved) {
-                    showToast(`成功导入 ${newRecords.length} 条排单数据，已保存至云端。`, 'success');
+                if(imageSaved) {
+                    showToast(`成功导入 ${importResult.inserted_count} 条排单数据，云端已核实保存。`, 'success');
                 } else {
-                    showToast(`已导入 ${newRecords.length} 条，但云端保存失败；请勿刷新，先检查网络并重试。`, 'error');
+                    showToast(`订单已保存 ${importResult.inserted_count} 条，但柄图链接同步失败。`, 'warning');
                 }
             } else {
                 showToast("未能识别到有效数据，请检查表格内容。", 'warning');
