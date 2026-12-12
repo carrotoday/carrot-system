@@ -370,7 +370,7 @@
             }
         };
 
-        function processImportedData(rows) {
+        async function processImportedData(rows) {
             if(rows.length < 2) { showToast("文件内容为空或格式错误！", 'warning'); return; }
             
             let isMatrix = false;
@@ -511,12 +511,17 @@
 
             if(newRecords.length > 0) {
                 groupData.push(...newRecords);
-                // saveData() 同时保存订单和柄图；不要再调用 saveImageUrlData()，
-                // 否则它会清除 saveData() 的防抖定时器，只提交柄图而漏掉订单。
-                saveData();
+                // 导入是批量写入：立即提交订单和柄图，避免防抖保存尚未执行时刷新页面。
+                saveDataLocalOnly();
+                updateBatchDatalist();
+                const cloudSaved = await syncToCloudImmediately(true, true);
                 updateSidebar();
                 renderManageTable();
-                showToast(`成功智能识别并导入 ${newRecords.length} 条排单数据！已同步至云端。`, 'success');
+                if (cloudSaved) {
+                    showToast(`成功导入 ${newRecords.length} 条排单数据，已保存至云端。`, 'success');
+                } else {
+                    showToast(`已导入 ${newRecords.length} 条，但云端保存失败；请勿刷新，先检查网络并重试。`, 'error');
+                }
             } else {
                 showToast("未能识别到有效数据，请检查表格内容。", 'warning');
             }
