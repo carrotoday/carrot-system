@@ -342,15 +342,21 @@
             if (fileName.endsWith('.xls') || fileName.endsWith('.xlsx')) {
                 const reader = new FileReader();
                 reader.onload = function(e) {
-                    const data = new Uint8Array(e.target.result);
-                    const workbook = XLSX.read(data, {type: 'array'});
-                    const firstSheetName = workbook.SheetNames[0];
-                    const worksheet = workbook.Sheets[firstSheetName];
-                    let arrayRows = XLSX.utils.sheet_to_json(worksheet, {header: 1, raw: false, defval: ""});
-                    // Ensure all cells are strings for consistent handling downstream
-                    arrayRows = arrayRows.map(row => row.map(cell => cell == null ? '' : String(cell)));
-                    processImportedData(arrayRows);
-                    event.target.value = ''; // 清空选择
+                    try {
+                        const data = new Uint8Array(e.target.result);
+                        const workbook = XLSX.read(data, {type: 'array'});
+                        const firstSheetName = workbook.SheetNames[0];
+                        if(!firstSheetName) throw new Error('Excel 文件中没有可读取的工作表');
+                        const worksheet = workbook.Sheets[firstSheetName];
+                        let arrayRows = XLSX.utils.sheet_to_json(worksheet, {header: 1, raw: false, defval: ""});
+                        arrayRows = arrayRows.map(row => row.map(cell => cell == null ? '' : String(cell)));
+                        await processImportedData(arrayRows);
+                    } catch(err) {
+                        console.error('Excel 导入失败:', err);
+                        showToast(err.message || 'Excel 文件读取失败，请检查文件格式。', 'error');
+                    } finally {
+                        event.target.value = '';
+                    }
                 };
                 reader.readAsArrayBuffer(file);
             } else {
@@ -359,14 +365,42 @@
                 const reader = new FileReader();
                 let actualEncoding = encoding === 'auto' ? 'UTF-8' : encoding;
 
-                reader.onload = function(e) {
-                    let text = e.target.result;
-                    let arrayRows = parseCSVText(text);
-                    processImportedData(arrayRows);
-                    event.target.value = '';
+                reader.onload = async function(e) {
+                    try {
+                        const text = String(e.target.result || '').replace(/^\\uFEFF/, '');
+                        const arrayRows = parseCSVText(text);
+                        await processImportedData(arrayRows);
+                    } catch(err) {
+                        console.error('CSV 导入失败:', err);
+                        showToast(err.message || 'CSV 文件解析失败，请检查编码和格式。', 'error');
+                    } finally {
+                        event.target.value = '';
+                    }
                 };
-                if(actualEncoding === 'auto') { reader.readAsText(file); } 
-                else { reader.readAsText(file, actualEncoding); }
+                if(encoding === 'auto') {
+                    reader.onload = async function(e) {
+                        try {
+                            const buffer = e.target.result;
+                            let text;
+                            try { text = new TextDecoder('utf-8', { fatal: true }).decode(buffer); }
+                            catch(_) { text = new TextDecoder('gbk').decode(buffer); }
+                            const arrayRows = parseCSVText(text.replace(/^\\uFEFF/, ''));
+                            await processImportedData(arrayRows);
+                        } catch(err) {
+                            console.error('CSV 导入失败:', err);
+                            showToast(err.message || 'CSV 文件解析失败，请检查文件编码和格式。', 'error');
+                        } finally {
+                            event.target.value = '';
+                        }
+                    };
+                    reader.readAsArrayBuffer(file);
+                } else {
+                    reader.readAsText(file, actualEncoding);
+                }
+                reader.onerror = function() {
+                    event.target.value = '';
+                    showToast('文件读取失败，请重新选择文件。', 'error');
+                };
             }
         };
 
@@ -462,7 +496,7 @@
                     { showToast("矩阵格式解析失败，请检查表格是否符合要求。", 'error'); return; }
                 }
             } else {
-                let headers = rows[0].map(h => String(h).trim());
+                let headers = rows[0].map((h, index) => String(h).trim().replace(index === 0 ? /^\\uFEFF/ : /$^/, ''));
                 let colMap = {
                     id: headers.findIndex(h => h.includes("ID")),
                     batch: headers.findIndex(h => h.includes("团期")),
