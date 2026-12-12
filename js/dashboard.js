@@ -367,7 +367,7 @@
 
                 reader.onload = async function(e) {
                     try {
-                        const text = String(e.target.result || '').replace(/^\\uFEFF/, '');
+                        const text = String(e.target.result || '').replace(/^\uFEFF/, '');
                         const arrayRows = parseCSVText(text);
                         await processImportedData(arrayRows);
                     } catch(err) {
@@ -384,7 +384,7 @@
                             let text;
                             try { text = new TextDecoder('utf-8', { fatal: true }).decode(buffer); }
                             catch(_) { text = new TextDecoder('gbk').decode(buffer); }
-                            const arrayRows = parseCSVText(text.replace(/^\\uFEFF/, ''));
+                            const arrayRows = parseCSVText(text.replace(/^\uFEFF/, ''));
                             await processImportedData(arrayRows);
                         } catch(err) {
                             console.error('CSV 导入失败:', err);
@@ -496,7 +496,7 @@
                     { showToast("矩阵格式解析失败，请检查表格是否符合要求。", 'error'); return; }
                 }
             } else {
-                let headers = rows[0].map((h, index) => String(h).trim().replace(index === 0 ? /^\\uFEFF/ : /$^/, ''));
+                let headers = rows[0].map((h, index) => String(h).trim().replace(index === 0 ? /^\uFEFF/ : /$^/, ''));
                 let colMap = {
                     id: headers.findIndex(h => h.includes("ID")),
                     batch: headers.findIndex(h => h.includes("团期")),
