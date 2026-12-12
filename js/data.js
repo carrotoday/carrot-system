@@ -30,9 +30,10 @@ let cloudSaveQueue = Promise.resolve();
             clearTimeout(saveTimeout);
             saveTimeout = setTimeout(() => {
                 saveTimeout = null;
-                const groupSnapshot = saveGroup ? JSON.parse(JSON.stringify(groupData)) : null;
-                const imageSnapshot = saveImage ? JSON.parse(JSON.stringify(imageUrlData)) : null;
                 cloudSaveQueue = cloudSaveQueue.then(async () => {
+                    // 在队列真正执行时再取快照，避免排队期间旧快照覆盖刚完成的导入。
+                    const groupSnapshot = saveGroup ? JSON.parse(JSON.stringify(groupData)) : null;
+                    const imageSnapshot = saveImage ? JSON.parse(JSON.stringify(imageUrlData)) : null;
                     const { data, error } = await db.rpc('leader_save_data', {
                         p_group_data: groupSnapshot,
                         p_image_data: imageSnapshot,
